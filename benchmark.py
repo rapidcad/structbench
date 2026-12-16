@@ -97,7 +97,9 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
+_PARENTS = Path(__file__).resolve().parents
+_VENDORED = len(_PARENTS) > 2 and (_PARENTS[2] / "tools").is_dir()
+ROOT_DIR = _PARENTS[2] if _VENDORED else _PARENTS[0]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
@@ -324,7 +326,24 @@ def _resolve_mesh_size(load_case: Any, num_nodes: int, default_mesh_size: float)
         return float(default_mesh_size)
 
 
+def _require_internal_modules() -> None:
+    """Raise one error naming every internal module that is not available."""
+    missing = [
+        f"tools/{name}.py"
+        for name in ("fea_tool", "load_case_parser")
+        if not (ROOT_DIR / "tools" / f"{name}.py").is_file()
+    ]
+    if importlib.util.find_spec("config") is None:
+        missing.append("config")
+    if missing:
+        raise ModuleNotFoundError(
+            f"benchmark_step needs modules that are not part of this repo: "
+            f"{', '.join(missing)} (looked under {ROOT_DIR})"
+        )
+
+
 def benchmark_step(step_path: str, load_case_path: str, output_dir: str) -> dict[str, Any]:
+    _require_internal_modules()
     from config import Config
 
     check_design_space, run_fea_analysis, validate_mesh = _import_fea_helpers()
@@ -434,7 +453,10 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     args = _build_arg_parser().parse_args()
 
-    result = benchmark_step(args.step_file, args.load_case, args.output_dir)
+    try:
+        result = benchmark_step(args.step_file, args.load_case, args.output_dir)
+    except ModuleNotFoundError as exc:
+        raise SystemExit(f"error: {exc}")
 
     if args.output_json:
         output_json = Path(args.output_json)

@@ -101,6 +101,15 @@ vendor/structbench/benchmark.py --help` for the full CLI, and the module
 docstring in [`benchmark.py`](benchmark.py) for the output JSON schema and
 relevant environment variables.
 
+### Running without the parent project
+
+`benchmark.py` uses `config.py`, `tools/fea_tool.py` and
+`tools/load_case_parser.py`, which come from the parent project and are not in
+this repository. Without them `import benchmark` and `--help` still work, and
+a benchmark run stops at the start with one message naming what is missing.
+To use the repository standalone, place `config.py` and `tools/` next to
+`benchmark.py`. Loading STEP files also needs `cadquery`.
+
 For details on the training corpus StructBench is held out from, see
 [`datacard.md`](datacard.md).
 
